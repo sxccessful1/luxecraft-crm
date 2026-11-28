@@ -2,16 +2,35 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Job } from "./jobs";
 import type { Vehicle } from "./vehicles";
 
+export type JobVehicle = Pick<Vehicle, "id" | "year" | "make" | "model">;
+
 export type JobWithRefs = Job & {
   contact: { id: string; name: string; phone: string | null } | null;
-  vehicle: Pick<Vehicle, "year" | "make" | "model"> | null;
+  vehicles: JobVehicle[];
 };
 
-const SELECT = "*, contact:contacts(id, name, phone), vehicle:vehicles(year, make, model)";
+const SELECT =
+  "*, contact:contacts(id, name, phone), job_vehicles(vehicle:vehicles(id, year, make, model, created_at))";
+
+type Row = Job & {
+  contact: JobWithRefs["contact"];
+  job_vehicles: { vehicle: (JobVehicle & { created_at: string }) | null }[] | null;
+};
+
+/** Flatten the link rows into a simple list of vehicles, oldest first. */
+function shape(row: Row): JobWithRefs {
+  const { job_vehicles, ...job } = row;
+  const vehicles = (job_vehicles ?? [])
+    .map((jv) => jv.vehicle)
+    .filter((v): v is JobVehicle & { created_at: string } => v !== null)
+    .sort((a, b) => a.created_at.localeCompare(b.created_at))
+    .map(({ id, year, make, model }) => ({ id, year, make, model }));
+  return { ...job, vehicles };
+}
 
 export async function loadJob(supabase: SupabaseClient, id: string) {
   const { data } = await supabase.from("jobs").select(SELECT).eq("id", id).maybeSingle();
-  return data as JobWithRefs | null;
+  return data ? shape(data as Row) : null;
 }
 
 export const COMPLETED_DAYS_SHOWN = 30;
@@ -32,5 +51,11 @@ export async function loadJobs(supabase: SupabaseClient, which: "open" | "lost")
       .order("stage_changed_at", { ascending: false });
   }
   const { data, error } = await q.limit(500);
-  return { jobs: (data ?? []) as JobWithRefs[], error };
+  return { jobs: ((data ?? []) as Row[]).map(shape), error };
+}
+
+/** All of one customer's jobs, newest first, with their vehicles. */
+export async function loadContactJobs(supabase: SupabaseClient, contactId: string) {
+  const { data } = await supabase.from("jobs").select(SELECT).eq("contact_id", contactId).order("created_at", { ascending: false });
+  return ((data ?? []) as Row[]).map(shape);
 }

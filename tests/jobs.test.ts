@@ -77,13 +77,34 @@ describe("parseJobForm", () => {
     return f;
   }
 
+  const V1 = "11111111-1111-4111-8111-111111111111";
+  const V2 = "22222222-2222-4222-8222-222222222222";
+
   it("reads a job", () => {
     expect(parseJobForm(form({ service: "Full detail", quote_amount: "$350", scheduled_date: "2026-12-03" }))).toEqual({
       ok: true,
-      data: { service: "Full detail", vehicle_id: null, quote_amount: 350, final_price: null, scheduled_date: "2026-12-03", notes: null },
+      data: { service: "Full detail", quote_amount: 350, final_price: null, scheduled_date: "2026-12-03", notes: null },
+      vehicleIds: [],
     });
   });
+
+  it("reads several ticked vehicles, ignoring repeats", () => {
+    const f = form({ service: "Full detail" });
+    [V1, V2, V1].forEach((v) => f.append("vehicle_ids", v));
+    const r = parseJobForm(f);
+    expect(r.ok && r.vehicleIds).toEqual([V1, V2]);
+  });
+
+  it("reads job notes from a different box when asked", () => {
+    const r = parseJobForm(form({ notes: "contact note", job_notes: "job note" }), "job_notes");
+    expect(r.ok && r.data.notes).toBe("job note");
+  });
+
   it("rejects a bad quote", () => expect(parseJobForm(form({ quote_amount: "lots" })).ok).toBe(false));
   it("rejects a bad date", () => expect(parseJobForm(form({ scheduled_date: "12/03" })).ok).toBe(false));
-  it("rejects a bad vehicle id", () => expect(parseJobForm(form({ vehicle_id: "x" })).ok).toBe(false));
+  it("rejects a bad vehicle id", () => {
+    const f = form({});
+    f.append("vehicle_ids", "x");
+    expect(parseJobForm(f).ok).toBe(false);
+  });
 });

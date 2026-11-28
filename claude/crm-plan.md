@@ -84,7 +84,7 @@ Each step: build → test it myself → tell Ryan how to test → save to GitHub
 - Plain English for Ryan; tell him exactly when to sign in, click or decide.
 
 ## Build status
-- **Current step:** 3 — Pipeline: built, migration applied, tested by Claude; waiting on Ryan's test. Steps 1–2 done, live.
+- **Current step:** 4 — Full profile: built, tested by Claude; waiting on Ryan's test. Steps 1–3 done, live.
 - **Step 1 (Login & Contacts):**
   - Next.js 16 app, TypeScript strict, Tailwind, mobile-first, navy accent
   - Login (email + password), sign out, every page requires login (`src/proxy.ts` + `requireUser`)
@@ -105,5 +105,8 @@ Each step: build → test it myself → tell Ryan how to test → save to GitHub
   - Profile shows a basic Jobs list (fuller job history is Step 4).
   - Tests: 29 new (60 total) for stage dates, reopen, money parsing/formatting, job form. Lint + build pass.
   - Claude tested on localhost with a "ZZ TEST LEAD" record: create → drag to Contacted → Move to Completed → Mark lost → Reopen (back to Completed) → stage button Booked; database checked after each. Test contact and job deleted; 0 jobs left.
+  - Ryan tested; on GitHub and live.
+- **Step 4 (Full profile):** profile now opens with an "at a glance" card: current stage (most recently moved open job; otherwise "Past customer" if any job completed; otherwise "Lost"), total spent (final prices of completed jobs) and jobs done. Job history cards show service, stage, vehicle, date, price (or "No final price" warning) and notes. Then Vehicles, Notes, Details. Logic in `src/lib/customer.ts`; 8 new tests (68 total). Claude tested with a "ZZ TEST PROFILE" record (completed, $850) and deleted it; 0 test rows left.
+  - Ryan's request: a job can cover several vehicles. Migration `20261128000005_job_vehicles.sql` adds a `job_vehicles` link table (RLS on + forced; a link is only allowed between your own job and that same customer's vehicle), carries over existing picks, drops `jobs.vehicle_id`, and adds `set_job_vehicles()` (security invoker) to replace a job's vehicles in one step. Job form uses tick boxes (a lone vehicle is pre-ticked on new jobs). Board, job page and profile list every vehicle. First push attempt failed safely (policy referenced an ambiguous column) and rolled back; fixed by qualifying columns. Logged-out read/insert/function call all return 401. Claude tested with a "ZZ TEST MULTI" contact (2 vehicles, tick both, untick one) and deleted it. 72 tests pass.
 - **Open issues:** none
-- **Next:** Ryan tests the pipeline → save to GitHub (Vercel auto-deploys) → Step 4 (Full profile)
+- **Next:** Ryan tests → save to GitHub → Step 5 (Analytics)

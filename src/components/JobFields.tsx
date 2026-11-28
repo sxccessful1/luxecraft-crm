@@ -7,10 +7,13 @@ const SERVICE_IDEAS = ["Full detail", "Interior detail", "Exterior detail", "Cer
 export function JobFields({
   job,
   vehicles,
+  selectedVehicleIds,
   showPrice = true,
 }: {
   job?: Job;
   vehicles?: Vehicle[];
+  /** Vehicles already on the job (edit). Leave out for a new job: a lone vehicle is pre-ticked. */
+  selectedVehicleIds?: string[];
   showPrice?: boolean;
 }) {
   return (
@@ -24,13 +27,23 @@ export function JobFields({
       </div>
 
       {vehicles && vehicles.length > 0 && (
-        <div>
-          <label htmlFor="vehicle_id" className="label">Vehicle</label>
-          <select id="vehicle_id" name="vehicle_id" defaultValue={job ? (job.vehicle_id ?? "") : vehicles.length === 1 ? vehicles[0].id : ""} className="field">
-            <option value="">No vehicle</option>
-            {vehicles.map((v) => <option key={v.id} value={v.id}>{vehicleLabel(v)}</option>)}
-          </select>
-        </div>
+        <fieldset>
+          <legend className="label">Vehicles {vehicles.length > 1 && <span className="font-normal text-gray-500">(tap all that apply)</span>}</legend>
+          <div className="space-y-2">
+            {vehicles.map((v) => (
+              <label key={v.id} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-gray-300 px-4 has-[:checked]:border-accent has-[:checked]:bg-accent-soft">
+                <input
+                  type="checkbox"
+                  name="vehicle_ids"
+                  value={v.id}
+                  defaultChecked={selectedVehicleIds ? selectedVehicleIds.includes(v.id) : vehicles.length === 1}
+                  className="size-5 accent-accent"
+                />
+                <span className="text-base text-gray-900">{vehicleLabel(v)}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
       )}
 
       <div className={showPrice ? "grid grid-cols-2 gap-3" : ""}>

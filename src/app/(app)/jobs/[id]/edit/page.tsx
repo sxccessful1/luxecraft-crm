@@ -20,7 +20,7 @@ export default async function EditJobPage({ params }: PageProps<"/jobs/[id]/edit
       <PageHeader title="Edit job" backHref={`/jobs/${id}`} />
       <div className="px-4 pt-4">
         <ActionForm action={updateJob.bind(null, id, job.contact_id)} submitLabel="Save changes" cancelHref={`/jobs/${id}`}>
-          <JobFields job={job} vehicles={(vehicles ?? []) as Vehicle[]} />
+          <JobFields job={job} vehicles={(vehicles ?? []) as Vehicle[]} selectedVehicleIds={job.vehicles.map((v) => v.id)} />
           <NotesField label="Job notes" defaultValue={job.notes} />
         </ActionForm>
       </div>

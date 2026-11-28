@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseVehicleForm, vehicleLabel } from "@/lib/vehicles";
+import { parseVehicleForm, vehicleLabel, vehicleList } from "@/lib/vehicles";
 
 function form(values: Record<string, string>) {
   const f = new FormData();
@@ -36,4 +36,13 @@ describe("vehicleLabel", () => {
     expect(vehicleLabel({ year: 2021, make: "Tesla", model: "Model 3" })).toBe("2021 Tesla Model 3");
   });
   it("skips blanks", () => expect(vehicleLabel({ year: null, make: "Ford", model: null })).toBe("Ford"));
+});
+
+describe("vehicleList", () => {
+  it("joins several vehicles", () => {
+    expect(vehicleList([{ year: 2021, make: "Tesla", model: "Model 3" }, { year: null, make: "Ford", model: "F-150" }])).toBe(
+      "2021 Tesla Model 3, Ford F-150",
+    );
+  });
+  it("null when none", () => expect(vehicleList([])).toBeNull());
 });

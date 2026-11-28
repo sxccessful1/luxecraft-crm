@@ -23,7 +23,6 @@ export function stageLabel(stage: string): string {
 export type Job = {
   id: string;
   contact_id: string;
-  vehicle_id: string | null;
   service: string | null;
   stage: Stage;
   stage_before_lost: OpenStage | null;
@@ -107,8 +106,8 @@ export function formatMoney(value: number | string | null | undefined): string {
   }).format(n);
 }
 
-export type JobInput = Pick<Job, "service" | "vehicle_id" | "quote_amount" | "final_price" | "scheduled_date" | "notes">;
-export type JobParseResult = { ok: true; data: JobInput } | { ok: false; error: string };
+export type JobInput = Pick<Job, "service" | "quote_amount" | "final_price" | "scheduled_date" | "notes">;
+export type JobParseResult = { ok: true; data: JobInput; vehicleIds: string[] } | { ok: false; error: string };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -123,8 +122,9 @@ export function parseJobForm(form: FormData, notesKey = "notes"): JobParseResult
   const price = parseMoney(formText(form, "final_price"));
   if (!price.ok) return { ok: false, error: "Final price should be a dollar amount, like 250." };
 
-  const vehicleId = formText(form, "vehicle_id");
-  if (vehicleId && !UUID_RE.test(vehicleId)) return { ok: false, error: "Pick a vehicle from the list." };
+  // Checkboxes: one "vehicle_ids" entry per ticked vehicle.
+  const vehicleIds = [...new Set(form.getAll("vehicle_ids").filter((v): v is string => typeof v === "string" && v !== ""))];
+  if (vehicleIds.some((id) => !UUID_RE.test(id))) return { ok: false, error: "Pick vehicles from the list." };
 
   const date = formText(form, "scheduled_date");
   if (date && (!DATE_RE.test(date) || Number.isNaN(Date.parse(date)))) {
@@ -135,11 +135,11 @@ export function parseJobForm(form: FormData, notesKey = "notes"): JobParseResult
     ok: true,
     data: {
       service: formText(form, "service"),
-      vehicle_id: vehicleId,
       quote_amount: quote.value,
       final_price: price.value,
       scheduled_date: date,
       notes: formText(form, notesKey),
     },
+    vehicleIds,
   };
 }

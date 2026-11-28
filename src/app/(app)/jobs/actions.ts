@@ -29,7 +29,7 @@ export async function createLead(_prev: FormState, form: FormData): Promise<Form
   const { data: c, error: cErr } = await supabase.from("contacts").insert(contact.data).select("id").single();
   if (cErr || !c) return { error: SAVE_ERROR };
 
-  const { error: jErr } = await supabase.from("jobs").insert({ ...job.data, vehicle_id: null, contact_id: c.id });
+  const { error: jErr } = await supabase.from("jobs").insert({ ...job.data, contact_id: c.id });
   if (jErr) {
     // Don't leave a half-saved lead behind.
     await supabase.from("contacts").delete().eq("id", c.id);
@@ -54,6 +54,15 @@ export async function createJob(contactId: string, _prev: FormState, form: FormD
     .single();
   if (error || !data) return { error: SAVE_ERROR };
 
+  if (job.vehicleIds.length > 0) {
+    const { error: vErr } = await supabase.rpc("set_job_vehicles", { p_job_id: data.id, p_vehicle_ids: job.vehicleIds });
+    if (vErr) {
+      // Don't leave a job behind without the vehicles that were picked.
+      await supabase.from("jobs").delete().eq("id", data.id);
+      return { error: SAVE_ERROR };
+    }
+  }
+
   refresh(contactId, data.id);
   redirect(`/contacts/${contactId}`);
 }
@@ -65,6 +74,9 @@ export async function updateJob(jobId: string, contactId: string, _prev: FormSta
 
   const { error } = await supabase.from("jobs").update(job.data).eq("id", jobId);
   if (error) return { error: SAVE_ERROR };
+
+  const { error: vErr } = await supabase.rpc("set_job_vehicles", { p_job_id: jobId, p_vehicle_ids: job.vehicleIds });
+  if (vErr) return { error: "Saved the job, but couldn't update its vehicles. Try again." };
 
   refresh(contactId, jobId);
   redirect(`/jobs/${jobId}`);

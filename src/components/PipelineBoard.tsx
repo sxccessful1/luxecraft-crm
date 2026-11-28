@@ -16,7 +16,7 @@ import {
 } from "@dnd-kit/core";
 import { formatMoney, STAGES, stageChangePatch, type OpenStage, type Stage } from "@/lib/jobs";
 import type { JobWithRefs } from "@/lib/jobQueries";
-import { vehicleLabel } from "@/lib/vehicles";
+import { vehicleList } from "@/lib/vehicles";
 import { formatDay } from "@/lib/dates";
 import { moveJob } from "@/app/(app)/jobs/actions";
 
@@ -192,7 +192,7 @@ function CardBody({ job, lifted }: { job: JobWithRefs; lifted?: boolean }) {
 
 function CardText({ job }: { job: JobWithRefs }) {
   const amount = job.stage === "completed" && job.final_price !== null ? job.final_price : job.quote_amount;
-  const details = [job.service, job.vehicle ? vehicleLabel(job.vehicle) : null].filter(Boolean).join(" · ");
+  const details = [job.service, vehicleList(job.vehicles)].filter(Boolean).join(" · ");
   return (
     <>
       <div className="flex items-start justify-between gap-2">

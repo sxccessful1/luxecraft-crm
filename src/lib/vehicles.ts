@@ -16,6 +16,11 @@ export function vehicleLabel(v: Pick<Vehicle, "year" | "make" | "model">): strin
   return [v.year, v.make, v.model].filter(Boolean).join(" ");
 }
 
+/** "2021 Tesla Model 3, 2019 Ford F-150" — or null when there are none. */
+export function vehicleList(vehicles: Pick<Vehicle, "year" | "make" | "model">[]): string | null {
+  return vehicles.length > 0 ? vehicles.map(vehicleLabel).join(", ") : null;
+}
+
 export type VehicleParseResult = { ok: true; data: VehicleInput } | { ok: false; error: string };
 
 export function parseVehicleForm(form: FormData, now = new Date()): VehicleParseResult {

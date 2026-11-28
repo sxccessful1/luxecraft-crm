@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/supabase/server";
 import { formatMoney, STAGES, stageLabel } from "@/lib/jobs";
 import { loadJob } from "@/lib/jobQueries";
 import { formatPhone } from "@/lib/phone";
-import { vehicleLabel } from "@/lib/vehicles";
+import { vehicleList } from "@/lib/vehicles";
 import { formatDay } from "@/lib/dates";
 import { DeleteButton } from "@/components/DeleteButton";
 import { PageHeader } from "@/components/PageHeader";
@@ -72,7 +72,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
         </section>
 
         <dl className="divide-y divide-gray-100 rounded-xl border border-gray-200">
-          <Row label="Vehicle" value={job.vehicle ? vehicleLabel(job.vehicle) : null} />
+          <Row label={job.vehicles.length > 1 ? "Vehicles" : "Vehicle"} value={vehicleList(job.vehicles)} />
           <Row label="Quote" value={formatMoney(job.quote_amount)} />
           <Row label="Final price" value={formatMoney(job.final_price)} />
           <Row label="Appointment" value={job.scheduled_date ? formatDay(job.scheduled_date) : null} />
