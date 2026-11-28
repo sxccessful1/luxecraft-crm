@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bearerToken, parseMetaLead } from "@/lib/intake";
+import { bearerToken, parseMetaLead, readBody } from "@/lib/intake";
 
 describe("parseMetaLead", () => {
   it("cleans up a typical Meta lead", () => {
@@ -59,6 +59,18 @@ describe("parseMetaLead", () => {
     const r = parseMetaLead({ full_name: "x".repeat(500), phone: "7325550100" });
     expect(r.ok && r.lead.name?.length).toBe(120);
   });
+});
+
+describe("readBody", () => {
+  it("reads Make's form fields, including quotes and ampersands", () => {
+    const raw = new URLSearchParams({ full_name: 'Jo "JJ" O\'Neil', campaign: "LC-CER-01 (free wheels & glass)" }).toString();
+    expect(readBody(raw, "application/x-www-form-urlencoded; charset=utf-8")).toEqual({
+      full_name: 'Jo "JJ" O\'Neil',
+      campaign: "LC-CER-01 (free wheels & glass)",
+    });
+  });
+  it("reads JSON", () => expect(readBody('{"a":"b"}', "application/json")).toEqual({ a: "b" }));
+  it("bad JSON is undefined", () => expect(readBody("{nope", "application/json")).toBeUndefined());
 });
 
 describe("bearerToken", () => {

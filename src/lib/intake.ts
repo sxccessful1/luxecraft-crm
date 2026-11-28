@@ -90,6 +90,21 @@ export function parseMetaLead(body: unknown): IntakeParse {
   };
 }
 
+/**
+ * Make sends form fields (it encodes special characters itself); JSON is also
+ * accepted. Returns undefined when the body can't be read.
+ */
+export function readBody(raw: string, contentType: string | null): unknown {
+  if ((contentType ?? "").toLowerCase().includes("application/x-www-form-urlencoded")) {
+    return Object.fromEntries(new URLSearchParams(raw));
+  }
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Read "Authorization: Bearer <secret>". */
 export function bearerToken(header: string | null): string | null {
   if (!header) return null;

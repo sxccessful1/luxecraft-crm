@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
-import { bearerToken, parseMetaLead } from "@/lib/intake";
+import { bearerToken, parseMetaLead, readBody } from "@/lib/intake";
 
 // Called by the Make scenario "LuxeCraft Speed to Lead" for each new Meta lead.
 // The shared secret is checked inside the database function (only its hash is stored there).
@@ -18,12 +18,8 @@ export async function POST(request: NextRequest) {
   const raw = await request.text();
   if (raw.length > MAX_BODY_BYTES) return reply(413, { error: "too large" });
 
-  let body: unknown;
-  try {
-    body = JSON.parse(raw);
-  } catch {
-    return reply(400, { error: "Body must be JSON." });
-  }
+  const body = readBody(raw, request.headers.get("content-type"));
+  if (body === undefined) return reply(400, { error: "Body must be JSON or form fields." });
 
   const parsed = parseMetaLead(body);
   if (!parsed.ok) return reply(400, { error: parsed.error });
