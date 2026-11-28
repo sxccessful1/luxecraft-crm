@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-// Analytics gets added here in a later step.
 const TABS = [
   { href: "/pipeline", label: "Pipeline", match: ["/pipeline", "/jobs"] },
   { href: "/contacts", label: "Contacts", match: ["/contacts"] },
+  { href: "/analytics", label: "Analytics", match: ["/analytics"] },
 ] as const;
 
 export function BottomNav() {

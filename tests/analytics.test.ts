@@ -1,0 +1,126 @@
+import { describe, expect, it } from "vitest";
+import { computeMetrics, formatPercent, periodRange, type AnalyticsJob } from "@/lib/analytics";
+
+describe("periodRange (Eastern Time)", () => {
+  it("week starts Monday midnight ET in winter (UTC-5)", () => {
+    // Saturday Nov 28, 2026, 3pm ET
+    const r = periodRange("week", new Date("2026-11-28T20:00:00Z"));
+    expect(r.start.toISOString()).toBe("2026-11-23T05:00:00.000Z");
+    expect(r.end.toISOString()).toBe("2026-11-30T05:00:00.000Z");
+  });
+
+  it("Sunday night still belongs to the week that started Monday", () => {
+    // Sunday Nov 29, 2026, 11pm ET = Monday 04:00 UTC
+    const r = periodRange("week", new Date("2026-11-30T04:00:00Z"));
+    expect(r.start.toISOString()).toBe("2026-11-23T05:00:00.000Z");
+  });
+
+  it("Monday just after midnight starts a new week", () => {
+    const r = periodRange("week", new Date("2026-11-30T05:30:00Z"));
+    expect(r.start.toISOString()).toBe("2026-11-30T05:00:00.000Z");
+  });
+
+  it("week in summer uses UTC-4", () => {
+    const r = periodRange("week", new Date("2026-07-15T16:00:00Z")); // Wed Jul 15
+    expect(r.start.toISOString()).toBe("2026-07-13T04:00:00.000Z");
+  });
+
+  it("week that crosses the clocks going back", () => {
+    // Wed Nov 4, 2026; DST ended Sun Nov 1. Monday Nov 2 is already UTC-5.
+    const r = periodRange("week", new Date("2026-11-04T17:00:00Z"));
+    expect(r.start.toISOString()).toBe("2026-11-02T05:00:00.000Z");
+    // Week of Oct 26 started in daylight time.
+    const prev = periodRange("week", new Date("2026-10-28T17:00:00Z"));
+    expect(prev.start.toISOString()).toBe("2026-10-26T04:00:00.000Z");
+    expect(prev.end.toISOString()).toBe("2026-11-02T05:00:00.000Z");
+  });
+
+  it("month", () => {
+    const r = periodRange("month", new Date("2026-11-28T20:00:00Z"));
+    expect(r.start.toISOString()).toBe("2026-11-01T04:00:00.000Z"); // Nov 1 midnight was still daylight time
+    expect(r.end.toISOString()).toBe("2026-12-01T05:00:00.000Z");
+  });
+
+  it("December rolls into next year", () => {
+    const r = periodRange("month", new Date("2026-12-15T12:00:00Z"));
+    expect(r.end.toISOString()).toBe("2027-01-01T05:00:00.000Z");
+  });
+
+  it("late evening on the last day of the month ET is still that month", () => {
+    // Nov 30, 2026, 10pm ET = Dec 1 03:00 UTC
+    const r = periodRange("month", new Date("2026-12-01T03:00:00Z"));
+    expect(r.start.toISOString()).toBe("2026-11-01T04:00:00.000Z");
+  });
+});
+
+describe("computeMetrics", () => {
+  const range = { start: new Date("2026-11-23T05:00:00Z"), end: new Date("2026-11-30T05:00:00Z") };
+  const IN = "2026-11-25T15:00:00Z";
+  const BEFORE = "2026-11-10T15:00:00Z";
+  const AFTER = "2026-12-02T15:00:00Z";
+
+  const job = (o: Partial<AnalyticsJob>): AnalyticsJob => ({
+    stage: "new_lead",
+    created_at: IN,
+    booked_at: null,
+    completed_at: null,
+    final_price: null,
+    lead_source: "meta",
+    ...o,
+  });
+
+  it("empty period", () => {
+    const m = computeMetrics([], range);
+    expect(m).toMatchObject({ newLeads: 0, booked: 0, bookingRate: null, revenue: 0, completedJobs: 0 });
+    expect(m.sources.map((s) => s.count)).toEqual([0, 0, 0, 0]);
+  });
+
+  it("counts the period's numbers", () => {
+    const m = computeMetrics(
+      [
+        job({ lead_source: "meta" }),
+        job({ lead_source: "meta", stage: "booked", booked_at: IN }),
+        job({ lead_source: "google", stage: "lost", booked_at: IN }), // booked then cancelled still counts as booked
+        job({ lead_source: "referral", stage: "completed", booked_at: IN, completed_at: IN, final_price: "450.00" }),
+        // Older lead, booked and completed this week: counts for booked + revenue, not new leads.
+        job({ created_at: BEFORE, lead_source: "other", stage: "completed", booked_at: IN, completed_at: IN, final_price: 300 }),
+        // Completed this week but no price yet.
+        job({ created_at: BEFORE, stage: "completed", booked_at: BEFORE, completed_at: IN, final_price: null }),
+        // Outside the week entirely.
+        job({ created_at: BEFORE, stage: "booked", booked_at: BEFORE }),
+        job({ created_at: AFTER }),
+      ],
+      range,
+    );
+    expect(m.newLeads).toBe(4);
+    expect(m.booked).toBe(4);
+    expect(m.bookingRate).toBeCloseTo(3 / 4);
+    expect(m.revenue).toBe(750);
+    expect(m.completedJobs).toBe(3);
+    expect(m.completedWithoutPrice).toBe(1);
+    expect(m.sources).toEqual([
+      { source: "meta", label: "Meta", count: 2 },
+      { source: "referral", label: "Referral", count: 1 },
+      { source: "google", label: "Google", count: 1 },
+      { source: "other", label: "Other", count: 0 },
+    ]);
+  });
+
+  it("revenue ignores a price on a job that was moved back out of Completed", () => {
+    const m = computeMetrics([job({ stage: "booked", completed_at: null, final_price: 500, booked_at: IN })], range);
+    expect(m.revenue).toBe(0);
+  });
+
+  it("start is included, end is excluded", () => {
+    const m = computeMetrics(
+      [job({ created_at: range.start.toISOString() }), job({ created_at: range.end.toISOString() })],
+      range,
+    );
+    expect(m.newLeads).toBe(1);
+  });
+});
+
+describe("formatPercent", () => {
+  it("rounds", () => expect(formatPercent(2 / 3)).toBe("67%"));
+  it("dash when no leads", () => expect(formatPercent(null)).toBe("—"));
+});

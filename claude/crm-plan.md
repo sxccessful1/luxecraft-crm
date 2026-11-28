@@ -84,7 +84,7 @@ Each step: build → test it myself → tell Ryan how to test → save to GitHub
 - Plain English for Ryan; tell him exactly when to sign in, click or decide.
 
 ## Build status
-- **Current step:** 4 — Full profile: built, tested by Claude; waiting on Ryan's test. Steps 1–3 done, live.
+- **Current step:** 5 — Analytics: built, checked by Claude; waiting on Ryan's test. Steps 1–4 done, live.
 - **Step 1 (Login & Contacts):**
   - Next.js 16 app, TypeScript strict, Tailwind, mobile-first, navy accent
   - Login (email + password), sign out, every page requires login (`src/proxy.ts` + `requireUser`)
@@ -108,5 +108,7 @@ Each step: build → test it myself → tell Ryan how to test → save to GitHub
   - Ryan tested; on GitHub and live.
 - **Step 4 (Full profile):** profile now opens with an "at a glance" card: current stage (most recently moved open job; otherwise "Past customer" if any job completed; otherwise "Lost"), total spent (final prices of completed jobs) and jobs done. Job history cards show service, stage, vehicle, date, price (or "No final price" warning) and notes. Then Vehicles, Notes, Details. Logic in `src/lib/customer.ts`; 8 new tests (68 total). Claude tested with a "ZZ TEST PROFILE" record (completed, $850) and deleted it; 0 test rows left.
   - Ryan's request: a job can cover several vehicles. Migration `20261128000005_job_vehicles.sql` adds a `job_vehicles` link table (RLS on + forced; a link is only allowed between your own job and that same customer's vehicle), carries over existing picks, drops `jobs.vehicle_id`, and adds `set_job_vehicles()` (security invoker) to replace a job's vehicles in one step. Job form uses tick boxes (a lone vehicle is pre-ticked on new jobs). Board, job page and profile list every vehicle. First push attempt failed safely (policy referenced an ambiguous column) and rolled back; fixed by qualifying columns. Logged-out read/insert/function call all return 401. Claude tested with a "ZZ TEST MULTI" contact (2 vehicles, tick both, untick one) and deleted it. 72 tests pass.
+  - Ryan tested; on GitHub and live.
+- **Step 5 (Analytics):** Analytics tab with This week / This month switch (weeks start Monday; boundaries in Eastern Time, daylight saving handled). Tiles: New leads (jobs created), Booked (jobs whose booked date falls in the period, even if later lost), Booking rate (of the period's new leads, share booked so far), Revenue (final prices of jobs completed in the period, with a warning for completed jobs missing a price). Lead sources as a one-color bar list with counts and %. "How these are counted" explainer on the page. Logic in `src/lib/analytics.ts`; 14 new tests (86 total) incl. DST weeks and month/year rollover. Numbers on screen cross-checked against a direct SQL count (2 new leads, 2 booked, $475, referral 2). No test data was needed. No database change.
 - **Open issues:** none
-- **Next:** Ryan tests → save to GitHub → Step 5 (Analytics)
+- **Next:** Ryan tests Analytics → save to GitHub. All 5 planned steps then done. Later, as its own step: connect the Make scenario "LuxeCraft Speed to Lead" (not touched yet).
