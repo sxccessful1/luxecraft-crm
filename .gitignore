@@ -45,3 +45,6 @@ next-env.d.ts
 
 # Supabase CLI local state (project connection details)
 supabase/.temp/
+
+# Make scenario backups (contain phone numbers / account IDs; kept off GitHub)
+claude/make-backups/

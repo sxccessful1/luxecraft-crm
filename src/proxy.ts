@@ -42,6 +42,7 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
+// /api/intake is skipped: Make calls it without a login and it checks its own secret.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|manifest.webmanifest).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|manifest.webmanifest|api/intake/).*)"],
 };
