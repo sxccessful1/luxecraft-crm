@@ -3,8 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-// More tabs (Pipeline, Analytics) get added here in later steps.
-const TABS = [{ href: "/contacts", label: "Contacts" }] as const;
+// Analytics gets added here in a later step.
+const TABS = [
+  { href: "/pipeline", label: "Pipeline", match: ["/pipeline", "/jobs"] },
+  { href: "/contacts", label: "Contacts", match: ["/contacts"] },
+] as const;
 
 export function BottomNav() {
   const pathname = usePathname();
@@ -12,7 +15,7 @@ export function BottomNav() {
     <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-gray-200 bg-white pb-[env(safe-area-inset-bottom)]">
       <ul className="mx-auto flex max-w-2xl">
         {TABS.map((t) => {
-          const active = pathname.startsWith(t.href);
+          const active = t.match.some((m) => pathname.startsWith(m));
           return (
             <li key={t.href} className="flex-1">
               <Link

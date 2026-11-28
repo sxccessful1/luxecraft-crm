@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+import { formatMoney, parseJobForm, parseMoney, reopenStage, stageChangePatch } from "@/lib/jobs";
+
+const NOW = new Date("2026-11-28T15:00:00Z");
+const TS = NOW.toISOString();
+const EARLIER = "2026-11-20T15:00:00.000Z";
+
+describe("stageChangePatch", () => {
+  it("does nothing when the stage is the same", () => {
+    expect(stageChangePatch({ stage: "quoted", booked_at: null }, "quoted", NOW)).toEqual({});
+  });
+
+  it("moving forward through early stages just updates the stage", () => {
+    expect(stageChangePatch({ stage: "new_lead", booked_at: null }, "contacted", NOW)).toEqual({
+      stage: "contacted", stage_changed_at: TS, booked_at: null, completed_at: null,
+    });
+  });
+
+  it("sets booked date when booked", () => {
+    expect(stageChangePatch({ stage: "quoted", booked_at: null }, "booked", NOW)).toMatchObject({ booked_at: TS, completed_at: null });
+  });
+
+  it("keeps the original booked date when completed", () => {
+    const p = stageChangePatch({ stage: "booked", booked_at: EARLIER }, "completed", NOW);
+    expect(p.booked_at).toBeUndefined();
+    expect(p.completed_at).toBe(TS);
+  });
+
+  it("jumping straight to completed also counts as booked", () => {
+    expect(stageChangePatch({ stage: "new_lead", booked_at: null }, "completed", NOW)).toMatchObject({ booked_at: TS, completed_at: TS });
+  });
+
+  it("moving back from completed clears completed date", () => {
+    expect(stageChangePatch({ stage: "completed", booked_at: EARLIER }, "booked", NOW)).toMatchObject({ completed_at: null });
+  });
+
+  it("moving back before booked clears booked date", () => {
+    expect(stageChangePatch({ stage: "booked", booked_at: EARLIER }, "quoted", NOW)).toMatchObject({ booked_at: null });
+  });
+
+  it("marking lost remembers where it was and keeps booked date", () => {
+    const p = stageChangePatch({ stage: "booked", booked_at: EARLIER }, "lost", NOW);
+    expect(p).toEqual({ stage: "lost", stage_changed_at: TS, stage_before_lost: "booked", lost_at: TS });
+  });
+
+  it("reopening clears lost markers", () => {
+    expect(stageChangePatch({ stage: "lost", booked_at: null }, "quoted", NOW)).toMatchObject({
+      stage: "quoted", lost_at: null, stage_before_lost: null,
+    });
+  });
+});
+
+describe("reopenStage", () => {
+  it("goes back to the previous stage", () => expect(reopenStage({ stage_before_lost: "quoted" })).toBe("quoted"));
+  it("defaults to New Lead", () => expect(reopenStage({ stage_before_lost: null })).toBe("new_lead"));
+});
+
+describe("parseMoney", () => {
+  it.each([
+    ["250", 250], ["$1,500", 1500], [" 99.5 ", 99.5], ["$0", 0], ["1500.00", 1500],
+  ])("%s -> %s", (input, out) => expect(parseMoney(input)).toEqual({ ok: true, value: out }));
+  it("empty is null", () => expect(parseMoney("")).toEqual({ ok: true, value: null }));
+  it.each(["abc", "-5", "1.234", "1e5"])("rejects %s", (input) => expect(parseMoney(input).ok).toBe(false));
+});
+
+describe("formatMoney", () => {
+  it("whole dollars", () => expect(formatMoney(1500)).toBe("$1,500"));
+  it("cents", () => expect(formatMoney(99.5)).toBe("$99.50"));
+  it("string from database", () => expect(formatMoney("250.00")).toBe("$250"));
+  it("empty", () => expect(formatMoney(null)).toBe(""));
+});
+
+describe("parseJobForm", () => {
+  function form(values: Record<string, string>) {
+    const f = new FormData();
+    Object.entries(values).forEach(([k, v]) => f.set(k, v));
+    return f;
+  }
+
+  it("reads a job", () => {
+    expect(parseJobForm(form({ service: "Full detail", quote_amount: "$350", scheduled_date: "2026-12-03" }))).toEqual({
+      ok: true,
+      data: { service: "Full detail", vehicle_id: null, quote_amount: 350, final_price: null, scheduled_date: "2026-12-03", notes: null },
+    });
+  });
+  it("rejects a bad quote", () => expect(parseJobForm(form({ quote_amount: "lots" })).ok).toBe(false));
+  it("rejects a bad date", () => expect(parseJobForm(form({ scheduled_date: "12/03" })).ok).toBe(false));
+  it("rejects a bad vehicle id", () => expect(parseJobForm(form({ vehicle_id: "x" })).ok).toBe(false));
+});

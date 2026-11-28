@@ -84,8 +84,8 @@ Each step: build → test it myself → tell Ryan how to test → save to GitHub
 - Plain English for Ryan; tell him exactly when to sign in, click or decide.
 
 ## Build status
-- **Current step:** 2 — Vehicles: built, migration applied, waiting on Ryan's test. Step 1 done, live and phone-tested.
-- **Built (on this computer, not yet on GitHub/Vercel):**
+- **Current step:** 3 — Pipeline: built, migration applied, tested by Claude; waiting on Ryan's test. Steps 1–2 done, live.
+- **Step 1 (Login & Contacts):**
   - Next.js 16 app, TypeScript strict, Tailwind, mobile-first, navy accent
   - Login (email + password), sign out, every page requires login (`src/proxy.ts` + `requireUser`)
   - Contacts: list with search, add, edit, delete, profile with Call / Text / Email / Maps buttons
@@ -95,6 +95,15 @@ Each step: build → test it myself → tell Ryan how to test → save to GitHub
 - **Ryan tested on localhost:** logged in and added contacts; works.
 - **GitHub:** private repo, `main` pushed.
 - **Vercel:** live at https://luxecraft-crm.vercel.app, env vars set, logged-out visitors redirected to /login (checked).
-- **Step 2 (Vehicles):** `supabase/migrations/20261128000002_vehicles.sql` (RLS on + forced, 4 policies; insert/update also require the contact to be yours; logged-out read/insert return 401, checked). Add/edit/delete vehicles from the profile. Color removed (migration 000003) at Ryan's request. 10 new tests (31 total) pass; build passes.
+- **Step 2 (Vehicles):** `supabase/migrations/20261128000002_vehicles.sql` (RLS on + forced, 4 policies; insert/update also require the contact to be yours; logged-out read/insert return 401, checked). Add/edit/delete vehicles from the profile. Color removed (migration 000003) at Ryan's request. 10 new tests (31 total) pass; build passes. Ryan tested; on GitHub and live.
+- **Step 3 (Pipeline):** `supabase/migrations/20261128000004_jobs.sql` (RLS on + forced, 4 policies; job must point at your own contact, and its vehicle must belong to that contact; logged-out read/insert return 401, checked).
+  - "+ New lead" creates contact + first job (stage New Lead) together; "+ New job" on a profile for repeat customers.
+  - Board: 5 columns, swipe sideways; press-and-hold drag (@dnd-kit, touch delay 250ms) or "Move to…" menu on every card; Mark as lost; Lost list with Reopen (returns to the stage it was in).
+  - Job page: big stage buttons, edit service / vehicle / quote / final price / appointment date / notes, delete.
+  - Stage dates kept for analytics: booked_at (first time Booked or Completed; cleared if moved back before Booked; kept if lost), completed_at (set on Completed, cleared if moved out), lost_at.
+  - Completed column shows the last 30 days only; older jobs stay on the profile.
+  - Profile shows a basic Jobs list (fuller job history is Step 4).
+  - Tests: 29 new (60 total) for stage dates, reopen, money parsing/formatting, job form. Lint + build pass.
+  - Claude tested on localhost with a "ZZ TEST LEAD" record: create → drag to Contacted → Move to Completed → Mark lost → Reopen (back to Completed) → stage button Booked; database checked after each. Test contact and job deleted; 0 jobs left.
 - **Open issues:** none
-- **Next:** Ryan tests vehicles → save to GitHub (Vercel auto-deploys) → Step 3 (Pipeline)
+- **Next:** Ryan tests the pipeline → save to GitHub (Vercel auto-deploys) → Step 4 (Full profile)

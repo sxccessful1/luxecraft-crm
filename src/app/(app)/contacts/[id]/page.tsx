@@ -4,6 +4,8 @@ import { requireUser } from "@/lib/supabase/server";
 import { leadSourceLabel, type Contact } from "@/lib/contacts";
 import { formatPhone } from "@/lib/phone";
 import { vehicleLabel, type Vehicle } from "@/lib/vehicles";
+import { formatMoney, stageLabel, type Job } from "@/lib/jobs";
+import { formatDay } from "@/lib/dates";
 import { PageHeader } from "@/components/PageHeader";
 import { DeleteButton } from "@/components/DeleteButton";
 import { deleteContact } from "../actions";
@@ -11,13 +13,15 @@ import { deleteContact } from "../actions";
 export default async function ContactProfilePage({ params }: PageProps<"/contacts/[id]">) {
   const { id } = await params;
   const { supabase } = await requireUser();
-  const [{ data }, { data: vehicleRows }] = await Promise.all([
+  const [{ data }, { data: vehicleRows }, { data: jobRows }] = await Promise.all([
     supabase.from("contacts").select("*").eq("id", id).maybeSingle(),
     supabase.from("vehicles").select("*").eq("contact_id", id).order("created_at", { ascending: true }),
+    supabase.from("jobs").select("*").eq("contact_id", id).order("created_at", { ascending: false }),
   ]);
   if (!data) notFound();
   const c = data as Contact;
   const vehicles = (vehicleRows ?? []) as Vehicle[];
+  const jobs = (jobRows ?? []) as Job[];
 
   const mapsHref = c.address ? `https://maps.google.com/?q=${encodeURIComponent(c.address)}` : null;
   const added = new Date(c.created_at).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric" });
@@ -46,6 +50,34 @@ export default async function ContactProfilePage({ params }: PageProps<"/contact
           <Row label="Lead source" value={leadSourceLabel(c.lead_source)} />
           <Row label="Added" value={added} />
         </dl>
+
+        <section>
+          <h2 className="mb-2 text-lg font-bold text-gray-900">Jobs</h2>
+          {jobs.length > 0 && (
+            <ul className="mb-3 divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-200">
+              {jobs.map((j) => {
+                const amount = j.final_price ?? j.quote_amount;
+                return (
+                  <li key={j.id}>
+                    <Link href={`/jobs/${j.id}`} className="flex min-h-14 items-center justify-between gap-3 px-4 py-3 active:bg-gray-50">
+                      <div className="min-w-0">
+                        <p className="truncate text-base text-gray-900">{j.service || "Job"}</p>
+                        <p className="text-sm text-gray-500">{formatDay(j.scheduled_date ?? j.created_at)}</p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <span className={`rounded-full px-3 py-1 text-xs font-medium ${j.stage === "lost" ? "bg-red-50 text-red-700" : "bg-accent-soft text-accent"}`}>
+                          {stageLabel(j.stage)}
+                        </span>
+                        {amount !== null && <p className="mt-1 text-sm text-gray-700">{formatMoney(amount)}</p>}
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <Link href={`/contacts/${id}/jobs/new`} className="btn-secondary w-full">+ New job</Link>
+        </section>
 
         <section>
           <h2 className="mb-2 text-lg font-bold text-gray-900">Vehicles</h2>

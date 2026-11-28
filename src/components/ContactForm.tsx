@@ -2,8 +2,9 @@
 
 import { useActionState } from "react";
 import Link from "next/link";
-import { LEAD_SOURCES, type Contact } from "@/lib/contacts";
+import type { Contact } from "@/lib/contacts";
 import { formatPhone } from "@/lib/phone";
+import { LeadSourcePicker } from "./LeadSourcePicker";
 
 type State = { error: string | null };
 type Action = (prev: State, form: FormData) => Promise<State>;
@@ -40,25 +41,7 @@ export function ContactForm({
         <input id="address" name="address" autoComplete="street-address" defaultValue={contact?.address ?? ""} className="field" />
       </div>
 
-      <fieldset>
-        <legend className="label">Lead source</legend>
-        <div className="grid grid-cols-2 gap-2">
-          {LEAD_SOURCES.map((s) => (
-            <label key={s.value} className="cursor-pointer">
-              <input
-                type="radio"
-                name="lead_source"
-                value={s.value}
-                defaultChecked={(contact?.lead_source ?? "other") === s.value}
-                className="peer sr-only"
-              />
-              <span className="flex min-h-12 items-center justify-center rounded-xl border border-gray-300 text-base font-medium text-gray-700 peer-checked:border-accent peer-checked:bg-accent-soft peer-checked:text-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent/30">
-                {s.label}
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <LeadSourcePicker defaultValue={contact?.lead_source ?? "other"} />
 
       <div>
         <label htmlFor="notes" className="label">Notes</label>
