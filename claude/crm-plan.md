@@ -32,7 +32,7 @@ All schema changes go through migration files in `supabase/migrations/`.
 - notes (free text)
 
 **vehicles** — belongs to a contact (one contact, many vehicles)
-- contact_id, year, make, model, color
+- contact_id, year, make, model (color dropped at Ryan's request)
 
 **jobs** — one card on the pipeline board (a lead/opportunity for one detail job)
 - contact_id, vehicle_id (optional), service (free text, e.g. "Full detail")
@@ -84,7 +84,7 @@ Each step: build → test it myself → tell Ryan how to test → save to GitHub
 - Plain English for Ryan; tell him exactly when to sign in, click or decide.
 
 ## Build status
-- **Current step:** 0 — Setup + 1 — Login & Contacts (code written, waiting on Ryan's Supabase setup to test)
+- **Current step:** 2 — Vehicles: built, migration applied, waiting on Ryan's test. Step 1 done, live and phone-tested.
 - **Built (on this computer, not yet on GitHub/Vercel):**
   - Next.js 16 app, TypeScript strict, Tailwind, mobile-first, navy accent
   - Login (email + password), sign out, every page requires login (`src/proxy.ts` + `requireUser`)
@@ -92,6 +92,9 @@ Each step: build → test it myself → tell Ryan how to test → save to GitHub
   - Migration `supabase/migrations/20261128000001_contacts.sql`: contacts table, RLS on + forced, owner-only policies, anon access revoked
 - **Tested:** 21 automated tests pass (phone formatting, contact form checks); type check, lint and production build pass
 - **Database:** Supabase project `luxecraft-crm` created (East US), sign-ups turned off, Ryan's login created. Contacts migration applied. Checked: RLS on + forced, 4 owner-only policies, logged-out read/insert return 401, 0 rows.
-- **Not yet tested:** Ryan logging in and adding/editing/deleting a contact on localhost
+- **Ryan tested on localhost:** logged in and added contacts; works.
+- **GitHub:** private repo, `main` pushed.
+- **Vercel:** live at https://luxecraft-crm.vercel.app, env vars set, logged-out visitors redirected to /login (checked).
+- **Step 2 (Vehicles):** `supabase/migrations/20261128000002_vehicles.sql` (RLS on + forced, 4 policies; insert/update also require the contact to be yours; logged-out read/insert return 401, checked). Add/edit/delete vehicles from the profile. Color removed (migration 000003) at Ryan's request. 10 new tests (31 total) pass; build passes.
 - **Open issues:** none
-- **Next:** Ryan creates Supabase project and his login → apply migration → test on localhost → GitHub private repo → Vercel deploy → phone test → Step 2 (Vehicles)
+- **Next:** Ryan tests vehicles → save to GitHub (Vercel auto-deploys) → Step 3 (Pipeline)

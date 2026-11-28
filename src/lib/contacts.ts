@@ -1,3 +1,4 @@
+import { formText as text } from "./form";
 import { normalizePhone } from "./phone";
 
 export const LEAD_SOURCES = [
@@ -25,13 +26,6 @@ export type ContactInput = Pick<Contact, "name" | "phone" | "email" | "address" 
 
 export function leadSourceLabel(value: string): string {
   return LEAD_SOURCES.find((s) => s.value === value)?.label ?? "Other";
-}
-
-function text(form: FormData, key: string): string | null {
-  const v = form.get(key);
-  if (typeof v !== "string") return null;
-  const t = v.trim();
-  return t ? t : null;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

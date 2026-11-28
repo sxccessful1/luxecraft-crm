@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/supabase/server";
 import { leadSourceLabel, type Contact } from "@/lib/contacts";
 import { formatPhone } from "@/lib/phone";
+import { vehicleLabel, type Vehicle } from "@/lib/vehicles";
 import { PageHeader } from "@/components/PageHeader";
 import { DeleteButton } from "@/components/DeleteButton";
 import { deleteContact } from "../actions";
@@ -10,9 +11,13 @@ import { deleteContact } from "../actions";
 export default async function ContactProfilePage({ params }: PageProps<"/contacts/[id]">) {
   const { id } = await params;
   const { supabase } = await requireUser();
-  const { data } = await supabase.from("contacts").select("*").eq("id", id).maybeSingle();
+  const [{ data }, { data: vehicleRows }] = await Promise.all([
+    supabase.from("contacts").select("*").eq("id", id).maybeSingle(),
+    supabase.from("vehicles").select("*").eq("contact_id", id).order("created_at", { ascending: true }),
+  ]);
   if (!data) notFound();
   const c = data as Contact;
+  const vehicles = (vehicleRows ?? []) as Vehicle[];
 
   const mapsHref = c.address ? `https://maps.google.com/?q=${encodeURIComponent(c.address)}` : null;
   const added = new Date(c.created_at).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric" });
@@ -41,6 +46,26 @@ export default async function ContactProfilePage({ params }: PageProps<"/contact
           <Row label="Lead source" value={leadSourceLabel(c.lead_source)} />
           <Row label="Added" value={added} />
         </dl>
+
+        <section>
+          <h2 className="mb-2 text-lg font-bold text-gray-900">Vehicles</h2>
+          {vehicles.length > 0 && (
+            <ul className="mb-3 divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-200">
+              {vehicles.map((v) => (
+                <li key={v.id}>
+                  <Link
+                    href={`/contacts/${id}/vehicles/${v.id}`}
+                    className="flex min-h-14 items-center justify-between gap-3 px-4 py-3 active:bg-gray-50"
+                  >
+                    <span className="text-base text-gray-900">{vehicleLabel(v)}</span>
+                    <span className="text-sm font-medium text-accent">Edit</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Link href={`/contacts/${id}/vehicles/new`} className="btn-secondary w-full">+ Add vehicle</Link>
+        </section>
 
         <section>
           <h2 className="mb-2 text-lg font-bold text-gray-900">Notes</h2>
