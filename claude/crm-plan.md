@@ -1,0 +1,97 @@
+# LuxeCraft AutoCare CRM — Plan
+
+The spec and source of truth for the CRM. Update the **Build status** section at the end of every step.
+
+## Goal
+A simple, minimal CRM for a one-person mobile detailing business, mainly used on a phone in the field.
+One user (Ryan). No sample or fake data. Free tiers only.
+
+## Tech
+| Piece | Choice | Notes |
+|---|---|---|
+| App | Next.js (App Router, TypeScript strict) + Tailwind CSS | Mobile-first |
+| Hosting | Vercel (Hobby, free) | Auto-deploys from GitHub `main` |
+| Database + login | Supabase (Free), region **East US (N. Virginia)** | Email + password login |
+| Code | **Private** GitHub repo, e.g. `luxecraft-crm` | |
+| Drag and drop | `@dnd-kit` (works with touch) | |
+
+Only two values are needed, both from the Supabase dashboard (Project Settings):
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (the "publishable" key, starts with `sb_publishable_`; on older dashboards it is the "anon public" key)
+
+They go in `.env.local` on the computer and in Vercel → Project → Settings → Environment Variables. Never in code or GitHub (`.env.local` is in `.gitignore`). No "service role" key is used, so nothing in the app can bypass security.
+
+## Data model
+All tables have `user_id` (defaults to the logged-in user), `created_at`, `updated_at`.
+Row Level Security is **on for every table**: a row can only be read or changed when `user_id = auth.uid()`.
+All schema changes go through migration files in `supabase/migrations/`.
+
+**contacts** — the customer
+- name (required), phone, email, address
+- lead_source: `meta` | `referral` | `google` | `other`
+- notes (free text)
+
+**vehicles** — belongs to a contact (one contact, many vehicles)
+- contact_id, year, make, model, color
+
+**jobs** — one card on the pipeline board (a lead/opportunity for one detail job)
+- contact_id, vehicle_id (optional), service (free text, e.g. "Full detail")
+- stage: `new_lead` → `contacted` → `quoted` → `booked` → `completed`, or `lost`
+- quote_amount, final_price (used for revenue), scheduled_date (optional), notes
+- booked_at, completed_at, lost_at (set automatically when the card moves; used for analytics)
+
+Why jobs instead of a stage on the contact: a repeat customer can come back for a new detail without losing their history. Adding a new lead creates the contact and its first job (stage "New Lead") in one form.
+
+## Screens (bottom tab bar, big buttons)
+1. **Login** — email + password. Public sign-ups are turned off, so only Ryan's account exists.
+2. **Contacts** — searchable list; big "+ New lead" button; tap a contact to open the profile.
+3. **Profile** — contact details (tap-to-call, tap-to-text, tap-to-email, tap address to open Maps), vehicles, current pipeline stage, job history, notes. Edit and delete.
+4. **Pipeline** — 5 columns, swipe sideways between them; drag a card to move it. Every card also has a "Move to…" button (easier than dragging on a small screen) and "Mark lost". A "Lost" view shows lost leads and lets you reopen one.
+5. **Analytics** — this week / this month toggle:
+   - New leads (new jobs created)
+   - Booked (jobs that reached Booked or Completed)
+   - Booking rate = booked ÷ new leads
+   - Revenue = sum of `final_price` on completed jobs (by completed date)
+   - Lead sources: count per Meta / Referral / Google / Other
+
+   Weeks start Monday; all dates use Eastern Time.
+
+## Design
+White background, one accent color (default: deep navy `#1E3A8A`, easy to change in one place), dark gray text, buttons at least 48px tall, large text, no clutter. Works as a home-screen web app on the phone.
+
+## Build steps
+Each step: build → test it myself → tell Ryan how to test → save to GitHub once it works → update Build status.
+
+0. **Setup** — Ryan signs in to GitHub, Supabase and Vercel. Create the private repo, the Supabase project (East US) and the Vercel project. Ryan pastes the two keys himself where told.
+1. **Login + Contacts** — login/logout, contacts table with RLS, add/edit/delete/search contacts, basic profile. First deploy to Vercel so Ryan can test on his phone.
+2. **Vehicles** — vehicles table with RLS; add/edit/delete vehicles on the profile.
+3. **Pipeline** — jobs table with RLS; "New lead" creates contact + job; board with drag-and-drop, "Move to…", Lost.
+4. **Full profile** — stage, job history, job details/prices on the profile.
+5. **Analytics** — the numbers above.
+
+## Testing
+- Automated tests (Vitest) for phone formatting, the stage-change timestamps and the analytics math (week/month boundaries in Eastern Time, booking rate, revenue).
+- Manual check like a user: log in, add a contact, drag a card, confirm the database changed.
+- RLS check: confirm a logged-out request can't read any table.
+- Any test record is deleted right after testing. No sample data is ever left in the database. If a separate test login is needed, ask Ryan first and delete it afterwards.
+
+## Rules
+- No sample or fake data.
+- Secrets only in `.env.local` and Vercel environment variables.
+- RLS on every table.
+- Free tiers only; no new paid tools.
+- **Out of scope for now:** the Make scenario "LuxeCraft Speed to Lead", Meta ads, and any automated texting. Do not connect or change them. Make gets connected later as its own step.
+- Plain English for Ryan; tell him exactly when to sign in, click or decide.
+
+## Build status
+- **Current step:** 0 — Setup + 1 — Login & Contacts (code written, waiting on Ryan's Supabase setup to test)
+- **Built (on this computer, not yet on GitHub/Vercel):**
+  - Next.js 16 app, TypeScript strict, Tailwind, mobile-first, navy accent
+  - Login (email + password), sign out, every page requires login (`src/proxy.ts` + `requireUser`)
+  - Contacts: list with search, add, edit, delete, profile with Call / Text / Email / Maps buttons
+  - Migration `supabase/migrations/20261128000001_contacts.sql`: contacts table, RLS on + forced, owner-only policies, anon access revoked
+- **Tested:** 21 automated tests pass (phone formatting, contact form checks); type check, lint and production build pass
+- **Database:** Supabase project `luxecraft-crm` created (East US), sign-ups turned off, Ryan's login created. Contacts migration applied. Checked: RLS on + forced, 4 owner-only policies, logged-out read/insert return 401, 0 rows.
+- **Not yet tested:** Ryan logging in and adding/editing/deleting a contact on localhost
+- **Open issues:** none
+- **Next:** Ryan creates Supabase project and his login → apply migration → test on localhost → GitHub private repo → Vercel deploy → phone test → Step 2 (Vehicles)
