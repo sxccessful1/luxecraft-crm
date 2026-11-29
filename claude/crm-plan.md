@@ -84,7 +84,7 @@ Each step: build → test it myself → tell Ryan how to test → save to GitHub
 - Plain English for Ryan; tell him exactly when to sign in, click or decide.
 
 ## Build status
-- **Current step:** 7 — Make cleanup done; waiting on one re-test. Steps 1–6 done and live.
+- **Current step:** all done. Steps 1–7 live and tested.
 - **Step 1 (Login & Contacts):**
   - Next.js 16 app, TypeScript strict, Tailwind, mobile-first, navy accent
   - Login (email + password), sign out, every page requires login (`src/proxy.ts` + `requireUser`)
@@ -120,5 +120,5 @@ Each step: build → test it myself → tell Ryan how to test → save to GitHub
   - Intake also accepts form fields (Make's form encoding handles quotes/& safely). 107 tests pass.
   - Make updated 2026-11-28 22:39 UTC: 4th router branch, module 17 `http:ActionSendData` (form fields: lead_id, created_time, full_name, phone, email, vehicle, timeline, zip, campaign), error handler 18 = Ignore. Header value left as `Bearer PASTE-SECRET-HERE` for Ryan to paste the secret himself. Scenario still active; branches 1–3 unchanged.
 - **Open issues:** none
-- **Step 7 (Make cleanup): done** 2026-11-29 01:29 UTC, at Ryan's request, for handoff to the person running his ads (one campaign, one ad). Backup before cleanup: `claude/make-backups/...-before-cleanup.json` (secret blanked out). Scenario is now: trigger "New Meta lead" → router → "Text the lead (Quo)" / "Alert Ryan (Quo)" (one short text; feeder + aggregator removed) / "Send to LuxeCraft CRM" (campaign field removed). Removed: Google Drive branch, Messenger $25-off filters, Black Friday labels, LC-CER-02 field fallbacks. 7 → 4 operations per lead. Every step has an Ignore error handler. Auto-text wording unchanged. Handoff note: `claude/make-handoff.md`. Not yet re-tested after cleanup.
-- **Next:** Ryan tests once with Preview form + his own number → delete the test lead.
+- **Step 7 (Make cleanup): done** 2026-11-29 01:29 UTC, at Ryan's request, for handoff to the person running his ads (one campaign, one ad). Backup before cleanup: `claude/make-backups/...-before-cleanup.json` (secret blanked out). Scenario is now: trigger "New Meta lead" → router → "Text the lead (Quo)" / "Alert Ryan (Quo)" (one short text; feeder + aggregator removed) / "Send to LuxeCraft CRM" (campaign field removed). Removed: Google Drive branch, Messenger $25-off filters, Black Friday labels, LC-CER-02 field fallbacks. 7 → 4 operations per lead. Every step has an Ignore error handler. Auto-text wording unchanged. Handoff note: `claude/make-handoff.md`. Re-tested 01:31 UTC: success, 4 operations, lead arrived in the CRM (again Meta dummy data, so no real phone; nobody texted). Test lead deleted; back to 10 contacts, 2 jobs.
+- **Next:** nothing planned. If the ads person stops working with Ryan, rotate the intake secret (new `MAKE_INTAKE_SECRET`, new hash in `private.intake_settings`, update the Make header).
