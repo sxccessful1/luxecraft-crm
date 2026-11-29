@@ -84,7 +84,7 @@ Each step: build → test it myself → tell Ryan how to test → save to GitHub
 - Plain English for Ryan; tell him exactly when to sign in, click or decide.
 
 ## Build status
-- **Current step:** 5 — Analytics: built, checked by Claude; waiting on Ryan's test. Steps 1–4 done, live.
+- **Current step:** 7 — simplify the Make scenario. Steps 1–6 done and live.
 - **Step 1 (Login & Contacts):**
   - Next.js 16 app, TypeScript strict, Tailwind, mobile-first, navy accent
   - Login (email + password), sign out, every page requires login (`src/proxy.ts` + `requireUser`)
@@ -111,10 +111,13 @@ Each step: build → test it myself → tell Ryan how to test → save to GitHub
   - Ryan tested; on GitHub and live.
 - **Step 5 (Analytics):** Analytics tab with This week / This month switch (weeks start Monday; boundaries in Eastern Time, daylight saving handled). Tiles: New leads (jobs created), Booked (jobs whose booked date falls in the period, even if later lost), Booking rate (of the period's new leads, share booked so far), Revenue (final prices of jobs completed in the period, with a warning for completed jobs missing a price). Lead sources as a one-color bar list with counts and %. "How these are counted" explainer on the page. Logic in `src/lib/analytics.ts`; 14 new tests (86 total) incl. DST weeks and month/year rollover. Numbers on screen cross-checked against a direct SQL count (2 new leads, 2 booked, $475, referral 2). No test data was needed. No database change.
   - Ryan tested; on GitHub and live. All 5 planned steps done.
-- **Step 6 (Make → CRM), in progress:**
+- **Step 6 (Make → CRM): done and live.** End-to-end tested 2026-11-28 ~8:24 PM ET with the Meta Lead Ads Testing Tool (Ryan used "Create lead", so the lead had Meta's dummy text, no real phone; nobody was texted). Leads arrived as Meta contacts + New Lead cards with ad/vehicle/timeline/zip in notes; dummy phone went to notes. Test contacts, jobs and intake log rows deleted (back to 10 contacts, 2 jobs). For future tests: use "Preview form" with Ryan's own number, never "Create lead".
   - Scenario 6434018 "LuxeCraft Speed to Lead" (active): Meta lead trigger → router with 3 branches: (1) Quo auto-text to lead (not Messenger $25-off form), (2) Quo alert to Ryan, (3) Google Drive file (not Messenger form). Backup of the blueprint before any change: `claude/make-backups/` (git-ignored; has phone numbers/account IDs).
   - Plan: add a 4th router branch (runs after the other three; existing modules untouched) with one HTTP module → `POST https://luxecraft-crm.vercel.app/api/intake/meta`, header `Authorization: Bearer <secret>`, JSON body (lead_id, created_time, full_name, phone, email, vehicle, timeline, zip, campaign). Error handler = Ignore, so a CRM hiccup can never count toward the scenario's error limit and switch off the auto-texts. All forms go to the CRM, including Messenger $25-off.
   - Built: migration `20261128000006_lead_intake.sql` (applied): `private` schema (not exposed to the API) with `intake_settings` (owner id + SHA-256 hash of the secret) and `intake_events` (Meta lead ids seen, so retries never duplicate); `public.intake_lead()` security definer, callable by anon but refuses without the right secret. Matches existing customers by phone then email; creates a contact (lead source Meta) + New Lead job, or adds a note to their open job instead of a second card. Route `src/app/api/intake/meta/route.ts` (skipped by the login proxy) cleans the payload (`src/lib/intake.ts`, 18 tests; 104 total). Checked: wrong secret refused, private tables unreadable.
-  - Secret: generated into `.env.local` as `MAKE_INTAKE_SECRET` (never printed or committed). Its hash is not yet stored in the database.
+  - Secret: generated into `.env.local` as `MAKE_INTAKE_SECRET` (never printed or committed). Its SHA-256 hash is stored in `private.intake_settings` (with Ryan's OK).
+  - Local test with Ryan's own number: no/wrong secret → 401; right secret → contact (Meta) + New Lead job; same lead id again → "duplicate"; same person, new lead id → note added to open job; empty lead → 400. Test contact, job and intake log rows deleted.
+  - Intake also accepts form fields (Make's form encoding handles quotes/& safely). 107 tests pass.
+  - Make updated 2026-11-28 22:39 UTC: 4th router branch, module 17 `http:ActionSendData` (form fields: lead_id, created_time, full_name, phone, email, vehicle, timeline, zip, campaign), error handler 18 = Ignore. Header value left as `Bearer PASTE-SECRET-HERE` for Ryan to paste the secret himself. Scenario still active; branches 1–3 unchanged.
 - **Open issues:** none
-- **Next:** with Ryan's OK — store the secret's hash → test the route locally with a test lead using Ryan's own number (no texts are sent by the CRM) and delete it → Ryan uploads → add the Make branch → Ryan pastes the secret into Make → end-to-end test with the Meta Lead Ads Testing Tool using Ryan's number (732-788-7175) → delete test data.
+- **Next:** Step 7 — simplify the Make scenario (Ryan wants to remove parts he doesn't need). Back it up again before any change.
