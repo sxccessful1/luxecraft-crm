@@ -9,7 +9,7 @@ export async function loadAnalytics(supabase: SupabaseClient, period: Period) {
   const start = range.start.toISOString();
   const { data, error } = await supabase
     .from("jobs")
-    .select("stage, created_at, booked_at, completed_at, final_price, contact:contacts(lead_source)")
+    .select("stage, created_at, booked_at, completed_at, final_price, logged_as_completed, contact:contacts(lead_source)")
     .or(`created_at.gte.${start},booked_at.gte.${start},completed_at.gte.${start}`)
     .limit(5000);
 

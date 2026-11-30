@@ -1,3 +1,4 @@
+import { easternToday, zonedTime } from "./dates";
 import { formText } from "./form";
 
 export const STAGES = [
@@ -34,6 +35,8 @@ export type Job = {
   booked_at: string | null;
   completed_at: string | null;
   lost_at: string | null;
+  /** Added from a profile as an already-finished job (not a lead). */
+  logged_as_completed: boolean;
   created_at: string;
 };
 
@@ -141,5 +144,52 @@ export function parseJobForm(form: FormData, notesKey = "notes"): JobParseResult
       notes: formText(form, notesKey),
     },
     vehicleIds,
+  };
+}
+
+export type CompletedJobInsert = Pick<Job, "service" | "final_price" | "scheduled_date" | "notes"> & {
+  stage: "completed";
+  logged_as_completed: true;
+  completed_at: string;
+  booked_at: string;
+  stage_changed_at: string;
+};
+
+export type CompletedJobParse =
+  | { ok: true; data: CompletedJobInsert; vehicleIds: string[] }
+  | { ok: false; error: string };
+
+/**
+ * The "log a completed job" form on a customer's profile: the job is saved as
+ * Completed with its price, so it counts toward revenue straight away.
+ * A job done today is stamped with the current time; an earlier day at noon Eastern.
+ */
+export function parseCompletedJobForm(form: FormData, now: Date = new Date()): CompletedJobParse {
+  const base = parseJobForm(form);
+  if (!base.ok) return base;
+
+  if (base.data.final_price === null) return { ok: false, error: "Enter the price you were paid." };
+
+  const today = easternToday(now);
+  const date = base.data.scheduled_date ?? today;
+  if (date > today) return { ok: false, error: "The date can't be in the future." };
+
+  const [y, m, d] = date.split("-").map(Number);
+  const doneAt = (date === today ? now : zonedTime(y, m, d, 12)).toISOString();
+
+  return {
+    ok: true,
+    vehicleIds: base.vehicleIds,
+    data: {
+      service: base.data.service,
+      final_price: base.data.final_price,
+      scheduled_date: date,
+      notes: base.data.notes,
+      stage: "completed",
+      logged_as_completed: true,
+      completed_at: doneAt,
+      booked_at: doneAt,
+      stage_changed_at: doneAt,
+    },
   };
 }

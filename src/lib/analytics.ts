@@ -1,4 +1,4 @@
-import { TIME_ZONE } from "./dates";
+import { TIME_ZONE, zonedDate, zonedTime } from "./dates";
 import { LEAD_SOURCES, type LeadSource } from "./contacts";
 
 export type Period = "week" | "month";
@@ -7,44 +7,7 @@ export function isPeriod(v: unknown): v is Period {
   return v === "week" || v === "month";
 }
 
-/** Minutes Eastern Time is ahead of UTC at this instant (negative: -300 in winter, -240 in summer). */
-function zoneOffsetMinutes(at: Date, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).formatToParts(at);
-  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
-  const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
-  return Math.round((asUtc - at.getTime()) / 60000);
-}
-
-/** The calendar date (year, month 1-12, day, weekday 0=Sun) in Eastern Time. */
-function zonedDate(at: Date, timeZone: string) {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-    weekday: "short",
-  }).formatToParts(at);
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
-  const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(get("weekday"));
-  return { year: Number(get("year")), month: Number(get("month")), day: Number(get("day")), weekday };
-}
-
-/** The UTC instant of midnight Eastern Time on a calendar date (handles daylight saving). */
-function midnight(year: number, month: number, day: number, timeZone: string): Date {
-  const guess = new Date(Date.UTC(year, month - 1, day));
-  const first = new Date(guess.getTime() - zoneOffsetMinutes(guess, timeZone) * 60000);
-  // Re-check at the resulting instant in case the offset differs there.
-  return new Date(guess.getTime() - zoneOffsetMinutes(first, timeZone) * 60000);
-}
+const midnight = (year: number, month: number, day: number, timeZone: string) => zonedTime(year, month, day, 0, timeZone);
 
 export type Range = { start: Date; end: Date };
 
@@ -76,6 +39,8 @@ export type AnalyticsJob = {
   completed_at: string | null;
   final_price: number | string | null;
   lead_source: LeadSource | null;
+  /** Logged from a profile as already finished: counts for revenue, not as a new lead. */
+  logged_as_completed?: boolean;
 };
 
 export type Metrics = {
@@ -100,7 +65,7 @@ function inRange(value: string | null, r: Range): boolean {
 }
 
 export function computeMetrics(jobs: AnalyticsJob[], r: Range): Metrics {
-  const leads = jobs.filter((j) => inRange(j.created_at, r));
+  const leads = jobs.filter((j) => !j.logged_as_completed && inRange(j.created_at, r));
   const bookedLeads = leads.filter((j) => j.booked_at !== null).length;
   const completed = jobs.filter((j) => j.stage === "completed" && inRange(j.completed_at, r));
 

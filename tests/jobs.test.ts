@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatMoney, parseJobForm, parseMoney, reopenStage, stageChangePatch } from "@/lib/jobs";
+import { formatMoney, parseCompletedJobForm, parseJobForm, parseMoney, reopenStage, stageChangePatch } from "@/lib/jobs";
 
 const NOW = new Date("2026-11-28T15:00:00Z");
 const TS = NOW.toISOString();
@@ -106,5 +106,70 @@ describe("parseJobForm", () => {
     const f = form({});
     f.append("vehicle_ids", "x");
     expect(parseJobForm(f).ok).toBe(false);
+  });
+});
+
+describe("parseCompletedJobForm", () => {
+  function form(values: Record<string, string>) {
+    const f = new FormData();
+    Object.entries(values).forEach(([k, v]) => f.set(k, v));
+    return f;
+  }
+  // Sun Nov 29, 2026, 2:00 PM Eastern
+  const NOW = new Date("2026-11-29T19:00:00Z");
+
+  it("a job done today is Completed now, with its price", () => {
+    const r = parseCompletedJobForm(form({ service: "Full detail", final_price: "$450", scheduled_date: "2026-11-29" }), NOW);
+    expect(r).toEqual({
+      ok: true,
+      vehicleIds: [],
+      data: {
+        service: "Full detail",
+        final_price: 450,
+        scheduled_date: "2026-11-29",
+        notes: null,
+        stage: "completed",
+        logged_as_completed: true,
+        completed_at: NOW.toISOString(),
+        booked_at: NOW.toISOString(),
+        stage_changed_at: NOW.toISOString(),
+      },
+    });
+  });
+
+  it("no date means today", () => {
+    const r = parseCompletedJobForm(form({ final_price: "100" }), NOW);
+    expect(r.ok && r.data.scheduled_date).toBe("2026-11-29");
+  });
+
+  it("an earlier day is stamped at noon Eastern that day", () => {
+    const r = parseCompletedJobForm(form({ final_price: "100", scheduled_date: "2026-11-20" }), NOW);
+    expect(r.ok && r.data.completed_at).toBe("2026-11-20T17:00:00.000Z");
+  });
+
+  it("summer dates use daylight time", () => {
+    const r = parseCompletedJobForm(form({ final_price: "100", scheduled_date: "2026-07-04" }), NOW);
+    expect(r.ok && r.data.completed_at).toBe("2026-07-04T16:00:00.000Z");
+  });
+
+  it("late evening Eastern is still today, not tomorrow (UTC)", () => {
+    const lateNight = new Date("2026-11-30T03:30:00Z"); // Nov 29, 10:30 PM Eastern
+    const r = parseCompletedJobForm(form({ final_price: "100", scheduled_date: "2026-11-29" }), lateNight);
+    expect(r.ok && r.data.completed_at).toBe(lateNight.toISOString());
+  });
+
+  it("needs a price", () => {
+    expect(parseCompletedJobForm(form({ service: "Full detail" }), NOW)).toEqual({ ok: false, error: "Enter the price you were paid." });
+  });
+
+  it("rejects a future date", () => {
+    expect(parseCompletedJobForm(form({ final_price: "100", scheduled_date: "2026-11-30" }), NOW).ok).toBe(false);
+  });
+
+  it("keeps ticked vehicles", () => {
+    const f = form({ final_price: "100" });
+    f.append("vehicle_ids", "11111111-1111-4111-8111-111111111111");
+    const r = parseCompletedJobForm(f, NOW);
+    expect(r.ok && r.vehicleIds).toEqual(["11111111-1111-4111-8111-111111111111"]);
   });
 });

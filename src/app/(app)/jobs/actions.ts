@@ -3,7 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { parseContactForm } from "@/lib/contacts";
-import { isStage, parseJobForm, reopenStage, stageChangePatch, type Job, type Stage } from "@/lib/jobs";
+import {
+  isStage,
+  parseCompletedJobForm,
+  parseJobForm,
+  reopenStage,
+  stageChangePatch,
+  type Job,
+  type Stage,
+} from "@/lib/jobs";
 import { requireUser } from "@/lib/supabase/server";
 
 export type FormState = { error: string | null };
@@ -41,11 +49,23 @@ export async function createLead(_prev: FormState, form: FormData): Promise<Form
   redirect("/pipeline");
 }
 
-/** New job for a contact you already have. */
+/** A finished job for a customer you already have: saved as Completed with its price. */
+export async function logCompletedJob(contactId: string, _prev: FormState, form: FormData): Promise<FormState> {
+  const job = parseCompletedJobForm(form);
+  if (!job.ok) return { error: job.error };
+  return insertJob(contactId, job.data, job.vehicleIds);
+}
+
+/** A not-yet-done job for a customer you already have: goes on the pipeline as a New Lead. */
 export async function createJob(contactId: string, _prev: FormState, form: FormData): Promise<FormState> {
-  const { supabase } = await requireUser();
   const job = parseJobForm(form);
   if (!job.ok) return { error: job.error };
+  return insertJob(contactId, job.data, job.vehicleIds);
+}
+
+async function insertJob(contactId: string, fields: Record<string, unknown>, vehicleIds: string[]): Promise<FormState> {
+  const { supabase } = await requireUser();
+  const job = { data: fields, vehicleIds };
 
   const { data, error } = await supabase
     .from("jobs")

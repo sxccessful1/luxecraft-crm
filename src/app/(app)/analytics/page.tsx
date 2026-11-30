@@ -109,8 +109,8 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/analyt
             <details className="rounded-xl border border-gray-200 px-4 py-3 text-sm text-gray-600">
               <summary className="cursor-pointer py-1 font-medium text-gray-800">How these are counted</summary>
               <ul className="mt-2 list-disc space-y-1 pl-5">
-                <li><b>New leads:</b> new jobs added in this period (a repeat customer&apos;s new job counts too).</li>
-                <li><b>Booked:</b> jobs moved to Booked (or straight to Completed) in this period, even if later cancelled.</li>
+                <li><b>New leads:</b> new leads added in this period. Jobs you log as already done from a customer&apos;s profile don&apos;t count as leads.</li>
+                <li><b>Booked:</b> jobs moved to Booked (or straight to Completed) in this period, even if later cancelled, plus jobs you logged as done.</li>
                 <li><b>Booking rate:</b> of this period&apos;s new leads, how many have been booked so far.</li>
                 <li><b>Revenue:</b> final prices of jobs moved to Completed in this period.</li>
                 <li>Weeks start Monday. All times are Eastern.</li>

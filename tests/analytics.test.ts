@@ -124,3 +124,22 @@ describe("formatPercent", () => {
   it("rounds", () => expect(formatPercent(2 / 3)).toBe("67%"));
   it("dash when no leads", () => expect(formatPercent(null)).toBe("—"));
 });
+
+describe("logged completed jobs", () => {
+  const range = { start: new Date("2026-11-23T05:00:00Z"), end: new Date("2026-11-30T05:00:00Z") };
+  const IN = "2026-11-25T15:00:00Z";
+  it("count toward booked and revenue but not new leads", () => {
+    const m = computeMetrics(
+      [
+        { stage: "new_lead", created_at: IN, booked_at: null, completed_at: null, final_price: null, lead_source: "meta" },
+        { stage: "completed", created_at: IN, booked_at: IN, completed_at: IN, final_price: 300, lead_source: "referral", logged_as_completed: true },
+      ],
+      range,
+    );
+    expect(m.newLeads).toBe(1);
+    expect(m.bookingRate).toBe(0);
+    expect(m.booked).toBe(1);
+    expect(m.revenue).toBe(300);
+    expect(m.sources.find((s) => s.source === "referral")?.count).toBe(0);
+  });
+});

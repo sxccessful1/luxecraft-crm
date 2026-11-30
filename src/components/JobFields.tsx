@@ -9,12 +9,19 @@ export function JobFields({
   vehicles,
   selectedVehicleIds,
   showPrice = true,
+  completedOn,
 }: {
   job?: Job;
   vehicles?: Vehicle[];
   /** Vehicles already on the job (edit). Leave out for a new job: a lone vehicle is pre-ticked. */
   selectedVehicleIds?: string[];
   showPrice?: boolean;
+  /**
+   * Log-a-finished-job form: pass today's date (YYYY-MM-DD, Eastern). Shows
+   * "Price paid" (required) and "Date done" (defaults to today, no future dates)
+   * instead of quote / appointment.
+   */
+  completedOn?: string;
 }) {
   return (
     <>
@@ -46,23 +53,38 @@ export function JobFields({
         </fieldset>
       )}
 
-      <div className={showPrice ? "grid grid-cols-2 gap-3" : ""}>
-        <div>
-          <label htmlFor="quote_amount" className="label">Quote ($)</label>
-          <input id="quote_amount" name="quote_amount" inputMode="decimal" placeholder="e.g. 350" defaultValue={job?.quote_amount ?? ""} className="field" />
-        </div>
-        {showPrice && (
+      {completedOn ? (
+        <div className="grid grid-cols-2 gap-3">
           <div>
-            <label htmlFor="final_price" className="label">Final price ($)</label>
-            <input id="final_price" name="final_price" inputMode="decimal" placeholder="When paid" defaultValue={job?.final_price ?? ""} className="field" />
+            <label htmlFor="final_price" className="label">Price paid ($) *</label>
+            <input id="final_price" name="final_price" inputMode="decimal" required placeholder="e.g. 350" className="field" />
           </div>
-        )}
-      </div>
+          <div>
+            <label htmlFor="scheduled_date" className="label">Date done</label>
+            <input id="scheduled_date" name="scheduled_date" type="date" required defaultValue={completedOn} max={completedOn} className="field" />
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className={showPrice ? "grid grid-cols-2 gap-3" : ""}>
+            <div>
+              <label htmlFor="quote_amount" className="label">Quote ($)</label>
+              <input id="quote_amount" name="quote_amount" inputMode="decimal" placeholder="e.g. 350" defaultValue={job?.quote_amount ?? ""} className="field" />
+            </div>
+            {showPrice && (
+              <div>
+                <label htmlFor="final_price" className="label">Final price ($)</label>
+                <input id="final_price" name="final_price" inputMode="decimal" placeholder="When paid" defaultValue={job?.final_price ?? ""} className="field" />
+              </div>
+            )}
+          </div>
 
-      <div>
-        <label htmlFor="scheduled_date" className="label">Appointment date</label>
-        <input id="scheduled_date" name="scheduled_date" type="date" defaultValue={job?.scheduled_date ?? ""} className="field" />
-      </div>
+          <div>
+            <label htmlFor="scheduled_date" className="label">Appointment date</label>
+            <input id="scheduled_date" name="scheduled_date" type="date" defaultValue={job?.scheduled_date ?? ""} className="field" />
+          </div>
+        </>
+      )}
     </>
   );
 }
