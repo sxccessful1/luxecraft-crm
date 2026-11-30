@@ -11,25 +11,49 @@ const midnight = (year: number, month: number, day: number, timeZone: string) =>
 
 export type Range = { start: Date; end: Date };
 
+/** How far back you can page (about 10 years of weeks). */
+export const MAX_PERIODS_BACK = 520;
+
+/** "?offset=-3" → -3. Only 0 (this period) or earlier periods; anything else is 0. */
+export function parseOffset(v: unknown): number {
+  const n = typeof v === "string" && /^-?\d+$/.test(v) ? Number(v) : 0;
+  return n <= 0 && n >= -MAX_PERIODS_BACK ? n : 0;
+}
+
 /**
- * This week (Monday 12:00 am ET to next Monday) or this month (1st 12:00 am
- * ET to the 1st of next month). End is exclusive.
+ * A week (Monday 12:00 am ET to next Monday) or a month (1st 12:00 am ET to
+ * the 1st of next month). End is exclusive. `offset` 0 = this one, -1 = the
+ * one before, and so on.
  */
-export function periodRange(period: Period, now: Date = new Date(), timeZone = TIME_ZONE): Range {
+export function periodRange(period: Period, now: Date = new Date(), timeZone = TIME_ZONE, offset = 0): Range {
   const t = zonedDate(now, timeZone);
   if (period === "month") {
-    const nextYear = t.month === 12 ? t.year + 1 : t.year;
-    const nextMonth = t.month === 12 ? 1 : t.month + 1;
-    return { start: midnight(t.year, t.month, 1, timeZone), end: midnight(nextYear, nextMonth, 1, timeZone) };
+    // Plain calendar arithmetic: Date.UTC rolls months/years over for us.
+    const first = new Date(Date.UTC(t.year, t.month - 1 + offset, 1, 12));
+    const next = new Date(Date.UTC(t.year, t.month + offset, 1, 12));
+    return {
+      start: midnight(first.getUTCFullYear(), first.getUTCMonth() + 1, 1, timeZone),
+      end: midnight(next.getUTCFullYear(), next.getUTCMonth() + 1, 1, timeZone),
+    };
   }
   const daysSinceMonday = (t.weekday + 6) % 7;
   // Do the day arithmetic on a plain calendar date (noon UTC avoids any edge).
-  const monday = new Date(Date.UTC(t.year, t.month - 1, t.day - daysSinceMonday, 12));
-  const nextMonday = new Date(monday.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const monday = new Date(Date.UTC(t.year, t.month - 1, t.day - daysSinceMonday + 7 * offset, 12));
+  const nextMonday = new Date(Date.UTC(monday.getUTCFullYear(), monday.getUTCMonth(), monday.getUTCDate() + 7, 12));
   return {
     start: midnight(monday.getUTCFullYear(), monday.getUTCMonth() + 1, monday.getUTCDate(), timeZone),
     end: midnight(nextMonday.getUTCFullYear(), nextMonday.getUTCMonth() + 1, nextMonday.getUTCDate(), timeZone),
   };
+}
+
+/** "Nov 23 – Nov 29" for a week, "November 2026" for a month. */
+export function rangeLabel(period: Period, r: Range, timeZone = TIME_ZONE): string {
+  if (period === "month") {
+    return r.start.toLocaleDateString("en-US", { timeZone, month: "long", year: "numeric" });
+  }
+  const last = new Date(r.end.getTime() - 1);
+  const fmt = (d: Date) => d.toLocaleDateString("en-US", { timeZone, month: "short", day: "numeric" });
+  return `${fmt(r.start)} – ${fmt(last)}`;
 }
 
 export type AnalyticsJob = {

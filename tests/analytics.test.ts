@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeMetrics, formatPercent, periodRange, type AnalyticsJob } from "@/lib/analytics";
+import { computeMetrics, formatPercent, parseOffset, periodRange, rangeLabel, type AnalyticsJob } from "@/lib/analytics";
 
 describe("periodRange (Eastern Time)", () => {
   it("week starts Monday midnight ET in winter (UTC-5)", () => {
@@ -177,5 +177,53 @@ describe("revenue by source", () => {
 
   it("all zero when nothing was completed", () => {
     expect(computeMetrics([], range).revenueBySource.every((r) => r.amount === 0 && r.jobs === 0)).toBe(true);
+  });
+});
+
+describe("earlier periods", () => {
+  const NOW = new Date("2026-11-28T20:00:00Z"); // Sat Nov 28, 2026, 3pm ET
+
+  it("last week", () => {
+    const r = periodRange("week", NOW, undefined, -1);
+    expect(r.start.toISOString()).toBe("2026-11-16T05:00:00.000Z");
+    expect(r.end.toISOString()).toBe("2026-11-23T05:00:00.000Z");
+  });
+
+  it("a week back across the clock change is the right length", () => {
+    const r = periodRange("week", NOW, undefined, -4); // week of Oct 26 (daylight) to Nov 2 (standard)
+    expect(r.start.toISOString()).toBe("2026-10-26T04:00:00.000Z");
+    expect(r.end.toISOString()).toBe("2026-11-02T05:00:00.000Z");
+  });
+
+  it("weeks back into last year", () => {
+    const r = periodRange("week", NOW, undefined, -47);
+    expect(r.start.toISOString()).toBe("2025-12-29T05:00:00.000Z");
+  });
+
+  it("last month", () => {
+    const r = periodRange("month", NOW, undefined, -1);
+    expect(r.start.toISOString()).toBe("2026-10-01T04:00:00.000Z");
+    expect(r.end.toISOString()).toBe("2026-11-01T04:00:00.000Z");
+  });
+
+  it("months back into last year", () => {
+    const r = periodRange("month", NOW, undefined, -11);
+    expect(r.start.toISOString()).toBe("2025-12-01T05:00:00.000Z");
+    expect(r.end.toISOString()).toBe("2026-01-01T05:00:00.000Z");
+  });
+
+  it("parseOffset only allows now and the past", () => {
+    expect(parseOffset("-3")).toBe(-3);
+    expect(parseOffset("0")).toBe(0);
+    expect(parseOffset("2")).toBe(0);
+    expect(parseOffset("abc")).toBe(0);
+    expect(parseOffset(undefined)).toBe(0);
+    expect(parseOffset("-99999")).toBe(0);
+  });
+
+  it("labels", () => {
+    expect(rangeLabel("week", periodRange("week", NOW))).toBe("Nov 23 – Nov 29");
+    expect(rangeLabel("month", periodRange("month", NOW))).toBe("November 2026");
+    expect(rangeLabel("week", periodRange("week", NOW, undefined, -47))).toBe("Dec 29 – Jan 4");
   });
 });

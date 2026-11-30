@@ -1,50 +1,25 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/supabase/server";
-import { formatPercent, isPeriod, type Period } from "@/lib/analytics";
+import { formatPercent, isPeriod, parseOffset, rangeLabel, type Period } from "@/lib/analytics";
 import { loadAnalytics } from "@/lib/analyticsQuery";
-import { TIME_ZONE } from "@/lib/dates";
 import { formatMoney } from "@/lib/jobs";
 import { PageHeader } from "@/components/PageHeader";
-
-const PERIODS: { value: Period; label: string }[] = [
-  { value: "week", label: "This week" },
-  { value: "month", label: "This month" },
-];
-
-function rangeLabel(start: Date, end: Date) {
-  const last = new Date(end.getTime() - 1);
-  const fmt = (d: Date) => d.toLocaleDateString("en-US", { timeZone: TIME_ZONE, month: "short", day: "numeric" });
-  return `${fmt(start)} – ${fmt(last)}`;
-}
+import { PeriodNav } from "@/components/PeriodNav";
 
 export default async function AnalyticsPage({ searchParams }: PageProps<"/analytics">) {
   const { supabase } = await requireUser();
   const sp = await searchParams;
   const period: Period = isPeriod(sp.period) ? sp.period : "week";
-  const { range, metrics: m, error } = await loadAnalytics(supabase, period);
+  const offset = parseOffset(sp.offset);
+  const { range, metrics: m, error } = await loadAnalytics(supabase, period, offset);
   const bookedOfLeads = m.bookingRate === null ? 0 : Math.round(m.bookingRate * m.newLeads);
+  const revenueHref = `/analytics/revenue?period=${period}${offset !== 0 ? `&offset=${offset}` : ""}`;
 
   return (
     <>
       <PageHeader title="Analytics" />
       <div className="space-y-6 px-4 pt-4">
-        <div className="grid grid-cols-2 gap-1 rounded-xl bg-gray-100 p-1" role="tablist" aria-label="Time period">
-          {PERIODS.map((p) => {
-            const active = p.value === period;
-            return (
-              <Link
-                key={p.value}
-                href={`/analytics?period=${p.value}`}
-                role="tab"
-                aria-selected={active}
-                className={`flex min-h-12 items-center justify-center rounded-lg text-base font-semibold ${active ? "bg-white text-accent shadow-sm" : "text-gray-600"}`}
-              >
-                {p.label}
-              </Link>
-            );
-          })}
-        </div>
-        <p className="-mt-3 text-center text-sm text-gray-500">{rangeLabel(range.start, range.end)}</p>
+        <PeriodNav basePath="/analytics" period={period} offset={offset} label={rangeLabel(period, range)} />
 
         {error ? (
           <p className="rounded-xl bg-red-50 px-4 py-3 text-red-700">Couldn&apos;t load the numbers. Pull down to refresh.</p>
@@ -61,7 +36,8 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/analyt
               <Tile
                 label="Revenue"
                 value={formatMoney(m.revenue)}
-                note={`${m.completedJobs} ${m.completedJobs === 1 ? "job" : "jobs"} completed`}
+                note={`${m.completedJobs} ${m.completedJobs === 1 ? "job" : "jobs"} · See jobs ›`}
+                href={revenueHref}
               />
             </div>
 
@@ -171,12 +147,17 @@ function BarList({
   );
 }
 
-function Tile({ label, value, note }: { label: string; value: string; note?: string }) {
-  return (
-    <div className="rounded-xl border border-gray-200 px-4 py-3">
+function Tile({ label, value, note, href }: { label: string; value: string; note?: string; href?: string }) {
+  const body = (
+    <>
       <p className="text-sm text-gray-500">{label}</p>
       <p className="mt-1 text-3xl font-bold tabular-nums text-gray-900">{value}</p>
-      {note && <p className="mt-1 text-xs text-gray-500">{note}</p>}
-    </div>
+      {note && <p className={`mt-1 text-xs ${href ? "font-medium text-accent" : "text-gray-500"}`}>{note}</p>}
+    </>
+  );
+  return href ? (
+    <Link href={href} className="block rounded-xl border border-accent/40 px-4 py-3 active:bg-accent-soft">{body}</Link>
+  ) : (
+    <div className="rounded-xl border border-gray-200 px-4 py-3">{body}</div>
   );
 }
