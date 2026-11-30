@@ -143,3 +143,39 @@ describe("logged completed jobs", () => {
     expect(m.sources.find((s) => s.source === "referral")?.count).toBe(0);
   });
 });
+
+describe("revenue by source", () => {
+  const range = { start: new Date("2026-11-23T05:00:00Z"), end: new Date("2026-11-30T05:00:00Z") };
+  const IN = "2026-11-25T15:00:00Z";
+  const OUT = "2026-11-10T15:00:00Z";
+  const done = (lead_source: AnalyticsJob["lead_source"], final_price: number | string | null, completed_at = IN): AnalyticsJob => ({
+    stage: "completed", created_at: OUT, booked_at: OUT, completed_at, final_price, lead_source,
+  });
+
+  it("adds up completed jobs by where the customer came from", () => {
+    const m = computeMetrics(
+      [
+        done("meta", 500),
+        done("meta", "250.50"),
+        done("referral", 300),
+        done(null, 100), // unknown source counts as Other
+        done("google", null), // no price yet: a job, but $0
+        done("meta", 999, OUT), // completed outside the period
+        { stage: "booked", created_at: IN, booked_at: IN, completed_at: null, final_price: 400, lead_source: "google" },
+      ],
+      range,
+    );
+    expect(m.revenueBySource).toEqual([
+      { source: "meta", label: "Meta", amount: 750.5, jobs: 2 },
+      { source: "referral", label: "Referral", amount: 300, jobs: 1 },
+      { source: "google", label: "Google", amount: 0, jobs: 1 },
+      { source: "other", label: "Other", amount: 100, jobs: 1 },
+    ]);
+    // The parts always add up to the total.
+    expect(m.revenueBySource.reduce((s, r) => s + r.amount, 0)).toBe(m.revenue);
+  });
+
+  it("all zero when nothing was completed", () => {
+    expect(computeMetrics([], range).revenueBySource.every((r) => r.amount === 0 && r.jobs === 0)).toBe(true);
+  });
+});

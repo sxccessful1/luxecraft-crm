@@ -56,6 +56,8 @@ export type Metrics = {
   completedWithoutPrice: number;
   /** New leads in the period by where the customer came from, in fixed order. */
   sources: { source: LeadSource; label: string; count: number }[];
+  /** Revenue in the period by where the paying customer came from, in fixed order. */
+  revenueBySource: { source: LeadSource; label: string; amount: number; jobs: number }[];
 };
 
 function inRange(value: string | null, r: Range): boolean {
@@ -75,6 +77,13 @@ export function computeMetrics(jobs: AnalyticsJob[], r: Range): Metrics {
     counts.set(s, (counts.get(s) ?? 0) + 1);
   }
 
+  const money = new Map<LeadSource, { amount: number; jobs: number }>();
+  for (const j of completed) {
+    const s = j.lead_source ?? "other";
+    const cur = money.get(s) ?? { amount: 0, jobs: 0 };
+    money.set(s, { amount: cur.amount + Number(j.final_price ?? 0), jobs: cur.jobs + 1 });
+  }
+
   return {
     newLeads: leads.length,
     booked: jobs.filter((j) => inRange(j.booked_at, r)).length,
@@ -83,6 +92,12 @@ export function computeMetrics(jobs: AnalyticsJob[], r: Range): Metrics {
     completedJobs: completed.length,
     completedWithoutPrice: completed.filter((j) => j.final_price === null).length,
     sources: LEAD_SOURCES.map((s) => ({ source: s.value, label: s.label, count: counts.get(s.value) ?? 0 })),
+    revenueBySource: LEAD_SOURCES.map((s) => ({
+      source: s.value,
+      label: s.label,
+      amount: money.get(s.value)?.amount ?? 0,
+      jobs: money.get(s.value)?.jobs ?? 0,
+    })),
   };
 }
 

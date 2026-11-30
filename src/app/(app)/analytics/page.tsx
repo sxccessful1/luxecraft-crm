@@ -22,7 +22,6 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/analyt
   const sp = await searchParams;
   const period: Period = isPeriod(sp.period) ? sp.period : "week";
   const { range, metrics: m, error } = await loadAnalytics(supabase, period);
-  const maxSource = Math.max(1, ...m.sources.map((s) => s.count));
   const bookedOfLeads = m.bookingRate === null ? 0 : Math.round(m.bookingRate * m.newLeads);
 
   return (
@@ -73,38 +72,33 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/analyt
               </p>
             )}
 
-            <section aria-labelledby="sources-heading">
-              <h2 id="sources-heading" className="mb-1 text-lg font-bold text-gray-900">Where new leads came from</h2>
-              <p className="mb-3 text-sm text-gray-500">
-                {m.newLeads === 0 ? "No new leads in this period." : `${m.newLeads} new ${m.newLeads === 1 ? "lead" : "leads"}`}
-              </p>
-              <table className="w-full border-separate border-spacing-y-3">
-                <thead className="sr-only">
-                  <tr><th>Source</th><th>Share</th><th>Leads</th></tr>
-                </thead>
-                <tbody>
-                  {m.sources.map((s) => {
-                    const share = m.newLeads > 0 ? s.count / m.newLeads : 0;
-                    return (
-                      <tr key={s.source}>
-                        <th scope="row" className="w-24 pr-3 text-left text-base font-medium text-gray-900">{s.label}</th>
-                        <td className="w-full">
-                          <div className="h-3 w-full rounded-full bg-gray-100" aria-hidden="true">
-                            {s.count > 0 && (
-                              <div className="h-3 rounded-full bg-accent" style={{ width: `${Math.max(4, (s.count / maxSource) * 100)}%` }} />
-                            )}
-                          </div>
-                        </td>
-                        <td className="whitespace-nowrap pl-3 text-right text-base tabular-nums text-gray-900">
-                          {s.count}
-                          <span className="ml-1 text-sm text-gray-500">{m.newLeads > 0 ? `(${formatPercent(share)})` : ""}</span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </section>
+            <BarList
+              id="revenue-sources"
+              title="Where revenue came from"
+              summary={
+                m.revenue === 0
+                  ? "No revenue in this period."
+                  : `${formatMoney(m.revenue)} from ${m.completedJobs} completed ${m.completedJobs === 1 ? "job" : "jobs"}`
+              }
+              valueLabel="Revenue"
+              total={m.revenue}
+              rows={m.revenueBySource.map((s) => ({
+                key: s.source,
+                label: s.label,
+                value: s.amount,
+                display: formatMoney(s.amount),
+                note: s.jobs > 0 ? `${s.jobs} ${s.jobs === 1 ? "job" : "jobs"}` : undefined,
+              }))}
+            />
+
+            <BarList
+              id="lead-sources"
+              title="Where new leads came from"
+              summary={m.newLeads === 0 ? "No new leads in this period." : `${m.newLeads} new ${m.newLeads === 1 ? "lead" : "leads"}`}
+              valueLabel="Leads"
+              total={m.newLeads}
+              rows={m.sources.map((s) => ({ key: s.source, label: s.label, value: s.count, display: String(s.count) }))}
+            />
 
             <details className="rounded-xl border border-gray-200 px-4 py-3 text-sm text-gray-600">
               <summary className="cursor-pointer py-1 font-medium text-gray-800">How these are counted</summary>
@@ -113,6 +107,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/analyt
                 <li><b>Booked:</b> jobs moved to Booked (or straight to Completed) in this period, even if later cancelled, plus jobs you logged as done.</li>
                 <li><b>Booking rate:</b> of this period&apos;s new leads, how many have been booked so far.</li>
                 <li><b>Revenue:</b> final prices of jobs moved to Completed in this period.</li>
+                <li><b>Where revenue came from:</b> that revenue split by the lead source on each paying customer&apos;s contact.</li>
                 <li>Weeks start Monday. All times are Eastern.</li>
               </ul>
             </details>
@@ -120,6 +115,59 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/analyt
         )}
       </div>
     </>
+  );
+}
+
+type BarRow = { key: string; label: string; value: number; display: string; note?: string };
+
+/** One-color bar list: label, bar (longest = full width), value and share of the total. */
+function BarList({
+  id,
+  title,
+  summary,
+  valueLabel,
+  total,
+  rows,
+}: {
+  id: string;
+  title: string;
+  summary: string;
+  valueLabel: string;
+  total: number;
+  rows: BarRow[];
+}) {
+  const max = Math.max(1, ...rows.map((r) => r.value));
+  return (
+    <section aria-labelledby={`${id}-heading`}>
+      <h2 id={`${id}-heading`} className="mb-1 text-lg font-bold text-gray-900">{title}</h2>
+      <p className="mb-3 text-sm text-gray-500">{summary}</p>
+      <table className="w-full border-separate border-spacing-y-3">
+        <thead className="sr-only">
+          <tr><th>Source</th><th>Share</th><th>{valueLabel}</th></tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.key}>
+              <th scope="row" className="w-24 pr-3 text-left align-top text-base font-medium text-gray-900">
+                {r.label}
+                {r.note && <span className="block text-xs font-normal text-gray-500">{r.note}</span>}
+              </th>
+              <td className="w-full align-top">
+                <div className="mt-1.5 h-3 w-full rounded-full bg-gray-100" aria-hidden="true">
+                  {r.value > 0 && (
+                    <div className="h-3 rounded-full bg-accent" style={{ width: `${Math.max(4, (r.value / max) * 100)}%` }} />
+                  )}
+                </div>
+              </td>
+              <td className="whitespace-nowrap pl-3 text-right align-top text-base tabular-nums text-gray-900">
+                {r.display}
+                <span className="ml-1 text-sm text-gray-500">{total > 0 ? `(${formatPercent(r.value / total)})` : ""}</span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
   );
 }
 
